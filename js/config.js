@@ -11,11 +11,11 @@ window.APP_CONFIG = {
   appName: 'Рядом',
 
   firebase: {
-    apiKey: 'PASTE_API_KEY',
-    authDomain: 'PASTE_PROJECT_ID.firebaseapp.com',
-    projectId: 'PASTE_PROJECT_ID',
-    storageBucket: 'PASTE_PROJECT_ID.appspot.com',
-    messagingSenderId: 'PASTE_SENDER_ID',
-    appId: 'PASTE_APP_ID'
+    apiKey: 'AIzaSyDXKIAOlzw8KpZd-_ORjk9UfmEj53WwkO8',
+    authDomain: 'ryadom-d64f2.firebaseapp.com',
+    projectId: 'ryadom-d64f2',
+    storageBucket: 'ryadom-d64f2.firebasestorage.app',
+    messagingSenderId: '121119967106',
+    appId: '1:121119967106:web:f9df5a1909ad465db1f19b'
   }
 };
