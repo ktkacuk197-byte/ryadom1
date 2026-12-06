@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Дом (адресный ключ) текущего пользователя из его профиля
+    function myAddress() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.addressKey;
+    }
+
+    // Профиль: каждый видит и меняет только свой
+    match /users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Объявления: видны только жильцам того же дома
+    match /listings/{id} {
+      allow read: if signedIn() && resource.data.addressKey == myAddress();
+
+      allow create: if signedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.addressKey == myAddress();
+
+      // менять и удалять может только автор; дом и автора менять нельзя
+      allow update: if signedIn()
+        && resource.data.authorId == request.auth.uid
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.addressKey == resource.data.addressKey;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+    }
+
+    // Отклики: видят только двое участников
+    match /responses/{id} {
+      allow read: if signedIn()
+        && (resource.data.ownerId == request.auth.uid || resource.data.fromId == request.auth.uid);
+
+      allow create: if signedIn() && request.resource.data.fromId == request.auth.uid;
+
+      // владелец объявления может только принять/отклонить и добавить свой контакт
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ownerContact']);
+
+      // отозвать отклик может его автор
+      allow delete: if signedIn() && resource.data.fromId == request.auth.uid;
+    }
+  }
+}

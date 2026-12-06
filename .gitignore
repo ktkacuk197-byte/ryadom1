@@ -1,0 +1,10 @@
+# Секреты — НИКОГДА не загружать на GitHub
+.env
+bot/.env
+
+# PyCharm и Python
+.idea/
+venv/
+.venv/
+__pycache__/
+*.pyc
