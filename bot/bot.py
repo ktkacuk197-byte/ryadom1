@@ -15,11 +15,9 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-import payments
 from config import BOT_TOKEN, WEBAPP_URL
 
 dp = Dispatcher()
-dp.include_router(payments.router)
 
 WELCOME = (
     "Привет! 👋\n\n"
@@ -60,9 +58,6 @@ async def main() -> None:
     await bot.set_chat_menu_button(
         menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=WEBAPP_URL))
     )
-
-    if payments.setup():
-        payments.listen(bot, asyncio.get_running_loop())
 
     await dp.start_polling(bot)
 
