@@ -5,7 +5,6 @@
 
 /* ===================== иконки ===================== */
 const IC = {
-  tag:'<svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>',
   home:'<svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   box:'<svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 7v10l8 4 8-4V7"/><path d="M12 11v10"/></svg>',
@@ -13,22 +12,14 @@ const IC = {
 };
 
 /* ===================== вспомогательные шаблоны ===================== */
-const market = () => S.view === 'sale' ? 'sale' : 'rent';
-const tagHTML = l => kindOf(l) === 'sale' ? '<span class="tag sale">Продаётся</span>'
-  : `${tagHTML(l)}`;
-const dealText = d => d && d.unit !== 'item' ? `${d.qty} ${UNIT[d.unit]}` : '';
 function seg(items, active, action){
   return `<div class="seg">${items.map(i => `<button type="button" class="${i.id===active?'on':''}" data-a="${action}" data-v="${i.id}">${i.label}</button>`).join('')}</div>`;
 }
 function priceLines(l){
   const pre = l.type === 'request' ? 'до ' : '';
-  // чужие объявления «сдаю/продаю» показываем с наценкой, а автору — его собственную цену
-  const buyer = l.type === 'offer' && !(S.user && l.authorId === S.user.uid);
-  const p = n => fmt(buyer ? withFee(n) : n);
-  if (kindOf(l) === 'sale') return l.price ? `${p(l.price)} ₽` : '<small>договоримся</small>';
   const a = [];
-  if (l.priceHour) a.push(`${pre}${p(l.priceHour)} ₽<small>/час</small>`);
-  if (l.priceDay) a.push(`${pre}${p(l.priceDay)} ₽<small>/день</small>`);
+  if (l.priceHour) a.push(`${pre}${fmt(l.priceHour)} ₽<small>/час</small>`);
+  if (l.priceDay) a.push(`${pre}${fmt(l.priceDay)} ₽<small>/день</small>`);
   if (!a.length) return l.type === 'request' ? '<small>договоримся</small>' : '🎁 <small>бесплатно</small>';
   return a.join('<br>');
 }
@@ -102,7 +93,7 @@ function viewAddress(){
 function filtered(){
   const q = S.q.trim().toLowerCase();
   return S.listings
-    .filter(l => kindOf(l) === market() && (market() === 'sale' || l.type === S.feedType) && l.active !== false
+    .filter(l => l.type === S.feedType && l.active !== false
       && (S.cat === 'all' || l.category === S.cat)
       && (!q || (l.title + ' ' + (l.description || '')).toLowerCase().includes(q)))
     .sort((a,b) => b.createdAt - a.createdAt);
@@ -111,11 +102,11 @@ function listHTML(){
   if (!S.loaded) return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   const list = filtered();
   if (list.length) return list.map(cardHTML).join('');
-  const sale = market() === 'sale', offer = sale || S.feedType === 'offer';
-  return `<div class="empty"><div class="big">${sale ? '🏷️' : offer ? '📭' : '🙌'}</div>
-    <b>${sale ? 'Пока ничего не продают' : offer ? 'Пока никто ничего не сдаёт' : 'Пока никто ничего не ищет'}</b>
+  const offer = S.feedType === 'offer';
+  return `<div class="empty"><div class="big">${offer ? '📭' : '🙌'}</div>
+    <b>${offer ? 'Пока никто ничего не сдаёт' : 'Пока никто ничего не ищет'}</b>
     ${S.q || S.cat !== 'all' ? 'Попробуйте изменить поиск или категорию' : 'Станьте первым — это займёт минуту'}
-    <button class="btn primary sm" data-a="goCreate" data-v="${sale ? 'sale' : S.feedType}">${sale ? 'Продать вещь' : offer ? 'Сдать вещь' : 'Попросить вещь'}</button></div>`;
+    <button class="btn primary sm" data-a="goCreate" data-v="${S.feedType}">${offer ? 'Сдать вещь' : 'Попросить вещь'}</button></div>`;
 }
 function viewFeed(){
   const cats = [{id:'all', icon:'✨', name:'Все'}, ...CATS];
@@ -125,8 +116,7 @@ function viewFeed(){
         <div class="addr">📍 ${esc(S.profile.addressLabel)}</div></div>
       <div class="avatar" data-a="nav" data-v="profile">${esc((S.profile.name||'?').trim().charAt(0).toUpperCase())}</div>
     </div>
-    <h1 style="margin:2px 0 12px">${market() === 'sale' ? 'Продажа' : 'Аренда'}</h1>
-    ${market() === 'sale' ? '' : seg([{id:'offer',label:'Сдают'},{id:'request',label:'Ищут'}], S.feedType, 'feedType')}
+    ${seg([{id:'offer',label:'Сдают'},{id:'request',label:'Ищут'}], S.feedType, 'feedType')}
     <div class="search"><span>🔍</span><input id="q" placeholder="Поиск: дрель, велосипед…" value="${esc(S.q)}" autocomplete="off"></div>
     <div class="chips">${cats.map(c => `<button class="chip ${S.cat===c.id?'on':''}" data-a="cat" data-v="${c.id}">${c.icon} ${c.name}</button>`).join('')}</div>
     <div id="list">${listHTML()}</div>
@@ -134,82 +124,66 @@ function viewFeed(){
 }
 
 function viewCreate(){
-  const sale = S.createKind === 'sale';
-  const t = sale ? 'offer' : S.createType, d = S.draft || {}, v = k => esc(d[k] || '');
+  const t = S.createType, d = S.draft || {}, v = k => esc(d[k] || '');
   const offer = t === 'offer';
   return `<div class="page">
     <h1>Новое объявление</h1>
-    <p class="sub">${sale ? 'Что вы хотите продать соседям?' : offer ? 'Что вы готовы сдать соседям?' : 'Что вам нужно взять на время?'}</p>
-    ${seg([{id:'rent',label:'Аренда'},{id:'sale',label:'Продажа'}], S.createKind, 'createKind')}
-    ${sale ? '' : seg([{id:'offer',label:'Сдаю'},{id:'request',label:'Ищу'}], t, 'createType')}
+    <p class="sub">${offer ? 'Что вы готовы сдать соседям?' : 'Что вам нужно взять на время?'}</p>
+    ${seg([{id:'offer',label:'Сдаю'},{id:'request',label:'Ищу'}], t, 'createType')}
     <form data-form="create" autocomplete="off">
       <div class="field"><label>${offer ? 'Название вещи' : 'Что нужно'}</label>
-        <input name="title" maxlength="60" value="${v('title')}" placeholder="${sale ? 'Например: Велосипед Stels' : offer ? 'Например: Дрель Bosch' : 'Например: Нужна стремянка'}" required></div>
+        <input name="title" maxlength="60" value="${v('title')}" placeholder="${offer ? 'Например: Дрель Bosch' : 'Например: Нужна стремянка'}" required></div>
       <div class="field"><label>Категория</label>
         <div class="chips wrap">${CATS.map(c => `<button type="button" class="chip ${S.createCat===c.id?'on':''}" data-a="pickCat" data-v="${c.id}">${c.icon} ${c.name}</button>`).join('')}</div></div>
       <div class="field"><label>Описание</label>
-        <textarea name="description" rows="4" maxlength="500" placeholder="${sale ? 'Состояние, возраст вещи, комплектация' : offer ? 'Состояние, комплектация, условия' : 'На какой срок и когда нужно'}">${v('description')}</textarea></div>
-      ${sale ? `<div class="field"><label>Цена, ₽</label><input name="price" type="number" inputmode="numeric" min="1" value="${v('price')}" placeholder="Сколько хотите получить" required></div>` : `<div class="grid2">
+        <textarea name="description" rows="4" maxlength="500" placeholder="${offer ? 'Состояние, комплектация, условия' : 'На какой срок и когда нужно'}">${v('description')}</textarea></div>
+      <div class="grid2">
         <div class="field"><label>${offer ? 'Цена за час, ₽' : 'Бюджет за час, ₽'}</label><input name="priceHour" type="number" inputmode="numeric" min="0" value="${v('priceHour')}" placeholder="—"></div>
         <div class="field"><label>${offer ? 'Цена за день, ₽' : 'Бюджет за день, ₽'}</label><input name="priceDay" type="number" inputmode="numeric" min="0" value="${v('priceDay')}" placeholder="—"></div>
       </div>
       ${offer ? `<div class="field"><label>Залог, ₽ (необязательно)</label><input name="deposit" type="number" inputmode="numeric" min="0" value="${v('deposit')}" placeholder="—">
-        <div class="hint">Залог передаётся соседу из рук в руки, через приложение он не проходит. Оставьте цены пустыми, если отдаёте бесплатно.</div></div>` : ''}`}
+        <div class="hint">Оставьте цены пустыми, если отдаёте бесплатно.</div></div>` : ''}
       <button class="btn primary" type="submit">Опубликовать</button>
     </form>
   </div>`;
 }
 
-function respBox(r){
-  const labels = {pending:'Ожидает ответа', accepted:'Принято', declined:'Отклонено', awaiting_payment:'Нужна оплата', paid:'Оплачено ✅', completed:'Сделка завершена'};
-  const cont = r.ownerContact, url = contactUrl(cont);
-  const total = r.deal ? withFee(r.deal.base) : 0;
+function respBox(r, side){
+  const labels = {pending:'Ожидает ответа', accepted:'Принято', declined:'Отклонено'};
+  const url = contactUrl(side === 'out' ? r.ownerContact : r.fromContact);
+  const cont = side === 'out' ? r.ownerContact : r.fromContact;
   let h = `<div class="box ${r.status}"><b>${labels[r.status]}</b>`;
-  if (r.status === 'pending') h += 'Сосед скоро ответит на ваш отклик.';
+  if (r.status === 'pending') h += side === 'out' ? 'Сосед скоро ответит на ваш отклик.' : '';
   if (r.status === 'accepted') h += `Контакт: ${esc(cont || '—')}`;
   if (r.status === 'declined') h += 'Сосед отказался. Попробуйте другое объявление.';
-  if (r.status === 'awaiting_payment') h += `К оплате: ${fmt(total)} ₽${dealText(r.deal) ? ' · ' + dealText(r.deal) : ''}<br>Контакт соседа откроется после оплаты.`;
-  if (r.status === 'paid') h += `Контакт: ${esc(cont || '—')}<br>Заберите вещь и нажмите «Получил(а)».`;
-  if (r.status === 'completed') h += 'Спасибо! Сделка закрыта.';
   h += '</div>';
-  if (r.status === 'awaiting_payment') h += `<button class="btn primary" data-a="pay" data-id="${esc(r.id)}">Оплатить ${fmt(total)} ₽</button>`;
-  if (r.status === 'accepted' || r.status === 'paid') h += openBtn(url, 'Написать соседу');
-  if (r.status === 'paid') h += `<button class="btn ok sm" style="width:100%;margin-top:10px" data-a="received" data-id="${esc(r.id)}">Получил(а) вещь</button>`;
-  if (r.status === 'pending') h += `<button class="btn ghost sm" style="width:100%;margin-top:10px" data-a="withdraw" data-id="${esc(r.id)}">Отозвать отклик</button>`;
+  if (r.status === 'accepted') h += openBtn(url, 'Написать соседу');
+  if (side === 'out' && r.status === 'pending') h += `<button class="btn ghost sm" style="width:100%;margin-top:10px" data-a="withdraw" data-id="${esc(r.id)}">Отозвать отклик</button>`;
   return h;
 }
 
 function incomingCard(r){
-  const verb = r.listingKind === 'sale' ? 'хочет купить' : r.listingType === 'offer' ? 'хочет арендовать' : 'может дать';
-  const L = {pending:'Новый', accepted:'Принято', declined:'Отклонено', awaiting_payment:'Ждёт оплаты', paid:'Оплачено', completed:'Завершено'};
-  const d = r.deal, cb = contactUrl(r.fromContact), mutedB = t => `<div class="muted" style="font-size:13px">${t}</div>`;
+  const verb = r.listingType === 'offer' ? 'хочет арендовать' : 'может дать';
   let h = `<div class="rc"><div class="rh"><b>${esc(r.fromName)}</b> ${verb} <b>«${esc(r.listingTitle)}»</b>
-    <div class="muted" style="font-size:12.5px">${ago(r.createdAt)} · <span class="st ${r.status}">${L[r.status]}</span></div></div>`;
+    <div class="muted" style="font-size:12.5px">${ago(r.createdAt)} · <span class="st ${r.status}">${{pending:'Новый',accepted:'Принято',declined:'Отклонено'}[r.status]}</span></div></div>`;
   if (r.message) h += `<div class="msg">${esc(r.message)}</div>`;
   if (r.status === 'pending') {
-    h += `<div class="row2"><button class="btn ok sm" data-a="accept" data-id="${esc(r.id)}">${r.priced ? 'Принять и запросить оплату' : 'Принять'}</button><button class="btn bad sm" data-a="decline" data-id="${esc(r.id)}">Отказать</button></div>`;
+    h += `<div class="row2"><button class="btn ok sm" data-a="accept" data-id="${esc(r.id)}">Принять</button><button class="btn bad sm" data-a="decline" data-id="${esc(r.id)}">Отказать</button></div>`;
   } else if (r.status === 'accepted') {
-    h += mutedB(`Контакт: <b style="color:var(--text)">${esc(r.fromContact || '—')}</b>`) + openBtn(cb, 'Написать');
-  } else if (r.status === 'awaiting_payment') {
-    h += mutedB(`Ждём оплату от соседа. Вы получите: <b style="color:var(--text)">${fmt(d.base)} ₽</b>${dealText(d) ? ' · ' + dealText(d) : ''}`);
-  } else if (r.status === 'paid') {
-    h += `<div class="box paid"><b>Оплачено — передайте вещь</b>Вам причитается ${fmt(d.base)} ₽. Выплата — после того, как сосед подтвердит получение.<br>Контакт: ${esc(r.fromContact || '—')}</div>` + openBtn(cb, 'Написать соседу');
-  } else if (r.status === 'completed') {
-    h += mutedB(`Сделка завершена. Вам к выплате: <b style="color:var(--text)">${fmt(d.base)} ₽</b>`);
+    h += `<div class="muted" style="font-size:13px">Контакт: <b style="color:var(--text)">${esc(r.fromContact || '—')}</b></div>` + openBtn(contactUrl(r.fromContact), 'Написать');
   }
   return h + '</div>';
 }
 function outgoingCard(r){
-  const what = r.listingKind === 'sale' ? 'Вы хотите купить' : r.listingType === 'offer' ? 'Вы хотите арендовать' : 'Вы предложили';
+  const what = r.listingType === 'offer' ? 'Вы хотите арендовать' : 'Вы предложили';
   return `<div class="rc"><div class="rh">${what} <b>«${esc(r.listingTitle)}»</b>
     <div class="muted" style="font-size:12.5px">Сосед: ${esc(r.ownerName)} · ${ago(r.createdAt)}</div></div>
-    ${r.message ? `<div class="msg">${esc(r.message)}</div>` : ''}${respBox(r)}</div>`;
+    ${r.message ? `<div class="msg">${esc(r.message)}</div>` : ''}${respBox(r,'out')}</div>`;
 }
 
 function viewMine(){
   const pend = S.incoming.filter(r => r.status === 'pending').length;
-  const due = S.outgoing.filter(r => r.status === 'awaiting_payment').length;
-  const tabs = [{id:'ads',label:'Объявления'},{id:'in',label:'Входящие' + (pend ? ` (${pend})` : '')},{id:'out',label:'Мои отклики' + (due ? ` (${due})` : '')}];
+  const tabs = [{id:'ads',label:'Объявления'},{id:'in',label:'Входящие' + (pend ? ` (${pend})` : '')},{id:'out',label:'Мои отклики'}];
   let body = '';
   if (S.mineTab === 'ads') {
     const my = S.listings.filter(l => l.authorId === S.user.uid).sort((a,b) => b.createdAt - a.createdAt);
@@ -244,11 +218,10 @@ function viewProfile(){
 }
 
 function navHTML(){
-  const pend = S.incoming.filter(r => r.status === 'pending').length + S.outgoing.filter(r => r.status === 'awaiting_payment').length;
+  const pend = S.incoming.filter(r => r.status === 'pending').length;
   const it = (v, ic, label, extra='') => `<button class="ni ${S.view===v?'on':''}" data-a="nav" data-v="${v}">${ic}<span>${label}</span>${extra}</button>`;
   return `<div class="nav"><div class="nav-in">
-    ${it('feed', IC.home, 'Аренда')}
-    ${it('sale', IC.tag, 'Продажа')}
+    ${it('feed', IC.home, 'Лента')}
     <button class="ni add" data-a="nav" data-v="create"><span class="pl">${IC.plus}</span><span>Создать</span></button>
     ${it('mine', IC.box, 'Моё', pend ? `<i class="badge">${pend}</i>` : '')}
     ${it('profile', IC.user, 'Профиль')}
