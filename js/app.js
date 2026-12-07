@@ -50,7 +50,6 @@ async function onAuth(user){
       await Store.saveProfile(user.uid, p);
     }
     S.profile = p;
-    if (tgUser && p.tgId !== tgUser.id) { p.tgId = tgUser.id; Promise.resolve(Store.saveProfile(user.uid, {tgId: tgUser.id})).catch(() => {}); }  // чтобы бот мог написать вам об оплате
     if (!p.addressKey) { S.addrEdit = false; S.view = 'address'; render(); return; }
     startData();
     S.view = 'feed'; render();
