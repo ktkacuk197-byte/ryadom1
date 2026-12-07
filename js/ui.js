@@ -6,12 +6,12 @@
 /* ===================== рендер ===================== */
 function render(){
   const v = S.view;
-  const map = {boot:splash, auth:viewAuth, address:viewAddress, feed:viewFeed, sale:viewFeed, create:viewCreate, mine:viewMine, profile:viewProfile};
+  const map = {boot:splash, auth:viewAuth, address:viewAddress, feed:viewFeed, create:viewCreate, mine:viewMine, profile:viewProfile};
   $('#app').innerHTML = (map[v] || splash)();
   renderNav();
 }
 function renderNav(){
-  const show = ['feed','sale','mine','create','profile'].includes(S.view);
+  const show = ['feed','mine','create','profile'].includes(S.view);
   $('#nav').innerHTML = show ? navHTML() : '';
 }
 function go(view){
@@ -21,7 +21,7 @@ function go(view){
   window.scrollTo(0,0);
 }
 function refresh(){
-  if (S.view === 'feed' || S.view === 'sale') { const l = $('#list'); if (l) l.innerHTML = listHTML(); renderNav(); }
+  if (S.view === 'feed') { const l = $('#list'); if (l) l.innerHTML = listHTML(); renderNav(); }
   else if (S.view === 'mine') { render(); }
   else renderNav();
   if (S.sheet && S.sheet.mode === 'detail') {
@@ -62,12 +62,12 @@ function listingSheetHTML(l){
       `<div class="row2"><button class="btn ghost" data-a="toggleActive" data-id="${esc(l.id)}">${l.active === false ? 'Опубликовать' : 'Скрыть'}</button>
        <button class="btn bad" data-a="delListing" data-id="${esc(l.id)}">Удалить</button></div>`;
   } else if (out) {
-    act = respBox(out);
+    act = respBox(out, 'out');
   } else {
-    act = `<button class="btn primary" data-a="respondForm" data-id="${esc(l.id)}">${kindOf(l) === 'sale' ? 'Хочу купить' : l.type === 'offer' ? 'Хочу арендовать' : 'Могу дать'}</button>`;
+    act = `<button class="btn primary" data-a="respondForm" data-id="${esc(l.id)}">${l.type === 'offer' ? 'Хочу арендовать' : 'Могу дать'}</button>`;
   }
   return `<div class="shead"><div class="tile" style="--h:${c.h}">${c.icon}</div>
-      <div style="min-width:0">${tagHTML(l)}${l.active===false ? ' <span class="tag off">Скрыто</span>' : ''}<h2>${esc(l.title)}</h2></div></div>
+      <div style="min-width:0"><span class="tag ${l.type}">${l.type==='offer'?'Сдаётся':'Ищут'}</span>${l.active===false ? ' <span class="tag off">Скрыто</span>' : ''}<h2>${esc(l.title)}</h2></div></div>
     ${l.description ? `<p class="desc">${esc(l.description)}</p>` : ''}
     <div class="info">
       <div><span>${l.type === 'offer' ? 'Цена' : 'Бюджет'}</span><b>${priceLines(l)}</b></div>
@@ -77,20 +77,6 @@ function listingSheetHTML(l){
       <div><span>Опубликовано</span><b>${ago(l.createdAt)}</b></div>
     </div>${act}`;
 }
-function dealFormHTML(r, l){
-  const sale = kindOf(l) === 'sale', c = catOf(l.category);
-  const opts = [l.priceHour && ['hour','час',l.priceHour], l.priceDay && ['day','день',l.priceDay]].filter(Boolean);
-  return `<div class="shead"><div class="tile" style="--h:${c.h}">${c.icon}</div><div style="min-width:0"><h2>${sale ? 'Продажа' : 'Аренда'}: ${esc(l.title)}</h2></div></div>
-    <form data-form="deal" data-id="${esc(r.id)}">
-      ${sale ? `<div class="box accepted"><b>Вы получите ${fmt(l.price)} ₽</b>Сосед увидит кнопку оплаты. Контакты откроются после оплаты.</div>` :
-      `<div class="field"><label>Срок аренды</label><div class="grid2">
-        <select name="unit">${opts.map(o => `<option value="${o[0]}">за ${o[1]} · ${fmt(o[2])} ₽</option>`).join('')}</select>
-        <input name="qty" type="number" inputmode="numeric" min="1" max="90" value="1" required></div>
-        <div class="hint">Сколько часов или дней сосед берёт вещь. Вы получите цену из объявления × срок.</div></div>`}
-      <button class="btn primary" type="submit">Принять и запросить оплату</button>
-      <button class="btn ghost" type="button" data-a="closeSheet">Отмена</button>
-    </form>`;
-}
 function showListing(id){
   const l = S.listings.find(x => x.id === id);
   if (!l) return;
@@ -99,12 +85,12 @@ function showListing(id){
 }
 function respondFormHTML(l){
   const offer = l.type === 'offer';
-  return `<div class="shead"><div class="tile" style="--h:${catOf(l.category).h}">${catOf(l.category).icon}</div><div style="min-width:0"><h2>${kindOf(l) === 'sale' ? 'Купить' : offer ? 'Арендовать' : 'Предложить'}: ${esc(l.title)}</h2></div></div>
+  return `<div class="shead"><div class="tile" style="--h:${catOf(l.category).h}">${catOf(l.category).icon}</div><div style="min-width:0"><h2>${offer ? 'Арендовать' : 'Предложить'}: ${esc(l.title)}</h2></div></div>
     <form data-form="respond" data-id="${esc(l.id)}">
       <div class="field"><label>Сообщение соседу</label>
         <textarea name="message" rows="4" maxlength="400" placeholder="${offer ? 'Когда и на какой срок нужно, когда удобно забрать' : 'Что можете дать, на какой срок, на каких условиях'}"></textarea></div>
       <div class="field"><label>Ваш контакт</label><input name="contact" value="${esc(S.profile.contact)}" required>
-        <div class="hint">${isPriced(l) ? 'Сосед увидит его после оплаты.' : 'Сосед увидит его после того, как примет отклик.'}</div></div>
+        <div class="hint">Сосед увидит его после того, как примет отклик.</div></div>
       <button class="btn primary" type="submit">Отправить отклик</button>
       <button class="btn ghost" type="button" data-a="backDetail" data-id="${esc(l.id)}">Назад</button>
     </form>`;
