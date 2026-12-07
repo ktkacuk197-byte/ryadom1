@@ -41,17 +41,5 @@ const Fire = {
   },
   async addResponse(r){ await this.db.collection('responses').add(r); },
   updateResponse(id, p){ return this.db.collection('responses').doc(id).update(p); },
-  deleteResponse(id){ return this.db.collection('responses').doc(id).delete(); },
-  // Просим бота выставить счёт. Сумму считает бот, а не приложение — подменить её нельзя.
-  async requestPayment(responseId, uid){
-    const ref = await this.db.collection('payments').add({responseId, buyerId:uid, status:'requested', createdAt:Date.now()});
-    return new Promise((res, rej) => {
-      const t = setTimeout(() => { un(); rej({message:'Бот не отвечает, попробуйте позже'}); }, 20000);
-      const un = ref.onSnapshot(s => {
-        const d = s.data(); if (!d) return;
-        if (d.invoiceUrl) { clearTimeout(t); un(); res(d.invoiceUrl); }
-        else if (d.status === 'error') { clearTimeout(t); un(); rej({message:d.error}); }
-      }, e => { clearTimeout(t); rej(e); });
-    });
-  }
+  deleteResponse(id){ return this.db.collection('responses').doc(id).delete(); }
 };
