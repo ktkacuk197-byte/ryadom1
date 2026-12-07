@@ -8,3 +8,8 @@ venv/
 .venv/
 __pycache__/
 *.pyc
+
+# Серверный ключ Firebase — секрет!
+bot/serviceAccountKey.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json

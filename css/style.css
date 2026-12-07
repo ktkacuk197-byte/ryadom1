@@ -72,8 +72,8 @@ h2{font-size:20px;margin:6px 0 0;letter-spacing:-.3px;overflow-wrap:anywhere}
 /* forms */
 .field{margin-bottom:14px}
 .field label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 6px 2px}
-.field input,.field textarea{width:100%;border:1.5px solid transparent;background:var(--card);color:var(--text);font:inherit;padding:13px 14px;border-radius:14px;outline:0;box-shadow:var(--sh);resize:none;transition:.15s}
-.field input:focus,.field textarea:focus{border-color:var(--p1)}
+.field input,.field textarea,.field select{width:100%;border:1.5px solid transparent;background:var(--card);color:var(--text);font:inherit;padding:13px 14px;border-radius:14px;outline:0;box-shadow:var(--sh);resize:none;transition:.15s}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--p1)}
 .hint{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
@@ -147,3 +147,10 @@ h2{font-size:20px;margin:6px 0 0;letter-spacing:-.3px;overflow-wrap:anywhere}
 .splash{display:grid;place-items:center;min-height:100vh}
 .splash .logo{animation:pulse 1.2s infinite alternate}
 @keyframes pulse{to{transform:scale(1.07)}}
+
+/* продажа и оплата */
+.tag.sale{background:rgba(122,92,255,.14);color:var(--p1)}
+.st.awaiting_payment{background:rgba(240,140,46,.15);color:var(--warn)}
+.st.paid,.st.completed{background:rgba(18,184,134,.14);color:var(--ok)}
+.box.awaiting_payment{background:rgba(240,140,46,.13)}
+.box.paid,.box.completed{background:rgba(18,184,134,.13)}

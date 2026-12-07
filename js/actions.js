@@ -16,8 +16,9 @@ function saveDraft(){
 }
 
 const ACT = {
-  nav(el, v){ hap(); go(v); },
-  goCreate(el, v){ S.createType = v || 'offer'; go('create'); },
+  nav(el, v){ hap(); if (v === 'create' && S.view !== 'create') S.createKind = S.view === 'sale' ? 'sale' : 'rent'; go(v); },
+  goCreate(el, v){ S.createKind = v === 'sale' ? 'sale' : 'rent'; S.createType = v === 'request' ? 'request' : 'offer'; go('create'); },
+  createKind(el, v){ saveDraft(); S.createKind = v; render(); },
   authTab(el, v){ saveAuthDraft(); S.authTab = v; render(); },
   feedType(el, v){ S.feedType = v; render(); },
   cat(el, v){ S.cat = v; hap(); render(); },
@@ -47,7 +48,31 @@ const ACT = {
     if (!await ask('Удалить объявление?')) return;
     try { await Store.deleteListing(id); closeSheet(); toast('Объявление удалено'); } catch(e){ toast(errText(e), 'err'); }
   },
+  async pay(el, v, id){
+    if (Store.mode !== 'demo' && !inTG) return toast('Оплата работает внутри Telegram — откройте приложение через бота', 'err');
+    busy(el, true);
+    try {
+      const url = await Store.requestPayment(id, S.user.uid);
+      if (url === 'demo') return toast('Демо-оплата…');
+      tg.openInvoice(url, st => {
+        busy(el, false);
+        if (st === 'paid') { hapOk(); toast('Оплачено! Контакт соседа открыт'); }
+        else if (st === 'failed') toast('Оплата не прошла', 'err');
+      });
+    } catch(e){ toast(errText(e), 'err'); busy(el, false); }
+  },
+  async received(el, v, id){
+    if (!await ask('Вы получили вещь? После этого продавцу будет выплачена оплата.')) return;
+    try { await Store.updateResponse(id, {status:'completed'}); hapOk(); toast('Сделка завершена'); }
+    catch(e){ toast(errText(e), 'err'); }
+  },
   async accept(el, v, id){
+    const r = S.incoming.find(x => x.id === id);
+    if (r && r.priced) {
+      const l = S.listings.find(x => x.id === r.listingId);
+      if (!l) return toast('Объявление не найдено', 'err');
+      return openSheet(dealFormHTML(r, l), {mode:'deal', id});
+    }
     try { await Store.updateResponse(id, {status:'accepted', ownerContact:S.profile.contact || ''}); hapOk(); toast('Отклик принят — контакты открыты'); }
     catch(e){ toast(errText(e), 'err'); }
   },
@@ -73,6 +98,21 @@ const ACT = {
 };
 
 const FORMS = {
+  async deal(f){
+    const r = S.incoming.find(x => x.id === f.dataset.id);
+    const l = r && S.listings.find(x => x.id === r.listingId);
+    if (!l) return toast('Объявление не найдено', 'err');
+    const d = Object.fromEntries(new FormData(f)), sale = kindOf(l) === 'sale';
+    const unit = sale ? 'item' : d.unit, qty = sale ? 1 : Math.min(90, num(d.qty) || 1);
+    const rate = sale ? l.price : unit === 'hour' ? l.priceHour : l.priceDay;
+    if (!rate) return toast('В объявлении не указана цена', 'err');
+    const btn = f.querySelector('button[type=submit]'); busy(btn, true);
+    try {
+      await Store.updateResponse(r.id, {status:'awaiting_payment', ownerContact:S.profile.contact || '', deal:{unit, qty, base:rate * qty}});
+      hapOk(); closeSheet(); toast('Готово — сосед увидит кнопку оплаты');
+    } catch(e){ toast(errText(e), 'err'); busy(btn, false); }
+  },
+
   async auth(f){
     const d = Object.fromEntries(new FormData(f));
     const email = clean(d.email), pass = d.password || '';
@@ -119,13 +159,16 @@ const FORMS = {
     const d = Object.fromEntries(new FormData(f));
     const title = clean(d.title);
     if (!title) return toast('Введите название', 'err');
-    const type = S.createType;
+    const sale = S.createKind === 'sale';
+    const type = sale ? 'offer' : S.createType;
+    if (sale && !num(d.price)) return toast('Укажите цену', 'err');
     const l = {
-      type, title,
+      kind: sale ? 'sale' : 'rent', type, title,
       description: String(d.description || '').trim(),
       category: S.createCat,
-      priceHour: num(d.priceHour), priceDay: num(d.priceDay),
-      deposit: type === 'offer' ? num(d.deposit) : null,
+      price: sale ? num(d.price) : null,
+      priceHour: sale ? null : num(d.priceHour), priceDay: sale ? null : num(d.priceDay),
+      deposit: !sale && type === 'offer' ? num(d.deposit) : null,
       active: true,
       authorId: S.user.uid, authorName: S.profile.name,
       addressKey: S.profile.addressKey,
@@ -136,7 +179,7 @@ const FORMS = {
       await Store.addListing(l);
       S.draft = {}; S.feedType = type; S.cat = 'all'; S.q = '';
       hapOk();
-      go('feed');
+      go(sale ? 'sale' : 'feed');
       toast('Опубликовано! Его видят соседи по дому');
     } catch(e){ toast(errText(e), 'err'); busy(btn, false); }
   },
@@ -149,7 +192,7 @@ const FORMS = {
     const btn = f.querySelector('button[type=submit]'); busy(btn, true);
     try {
       await Store.addResponse({
-        listingId:l.id, listingTitle:l.title, listingType:l.type,
+        listingId:l.id, listingTitle:l.title, listingType:l.type, listingKind:kindOf(l), priced:isPriced(l),
         ownerId:l.authorId, ownerName:l.authorName,
         fromId:S.user.uid, fromName:S.profile.name, fromContact:contact,
         message:String(d.message || '').trim(), status:'pending', ownerContact:null, createdAt:Date.now()

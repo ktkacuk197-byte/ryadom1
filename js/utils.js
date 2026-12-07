@@ -5,6 +5,11 @@
 
 const APP_NAME = window.APP_CONFIG.appName;
 const FB_CFG = window.APP_CONFIG.firebase;
+const FEE_PCT = Number(window.APP_CONFIG.feePercent) || 0;
+const withFee = n => Math.floor((n * (100 + FEE_PCT) + 50) / 100);   // цена для покупателя (с наценкой)
+const kindOf = l => l.kind || 'rent';                                // 'rent' — аренда, 'sale' — продажа
+const isPriced = l => l.type === 'offer' && !!(l.price || l.priceHour || l.priceDay);
+const UNIT = {hour:'ч', day:'дн.', item:''};
 const USE_FIREBASE = !!(window.firebase && FB_CFG.apiKey && !/^PASTE/.test(FB_CFG.apiKey));
 
 /* ===================== утилиты ===================== */

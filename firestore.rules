@@ -11,6 +11,16 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.addressKey;
     }
 
+    function listingOf(id) {
+      return get(/databases/$(database)/documents/listings/$(id)).data;
+    }
+
+    // Платное ли объявление: «сдаю/продаю» с ценой
+    function isPriced(l) {
+      return l.type == 'offer'
+        && (l.get('price', null) != null || l.get('priceHour', null) != null || l.get('priceDay', null) != null);
+    }
+
     // Профиль: каждый видит и меняет только свой
     match /users/{userId} {
       allow read, write: if signedIn() && request.auth.uid == userId;
@@ -37,15 +47,44 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource.data.ownerId == request.auth.uid || resource.data.fromId == request.auth.uid);
 
-      allow create: if signedIn() && request.resource.data.fromId == request.auth.uid;
+      // откликнуться можно только «ожидающим» откликом; признак платности берётся из самого объявления
+      allow create: if signedIn()
+        && request.resource.data.fromId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.ownerContact == null
+        && !('deal' in request.resource.data)
+        && request.resource.data.ownerId == listingOf(request.resource.data.listingId).authorId
+        && request.resource.data.priced == isPriced(listingOf(request.resource.data.listingId));
 
-      // владелец объявления может только принять/отклонить и добавить свой контакт
+      // владелец объявления: принять / отказать / запросить оплату (только из «ожидает ответа»);
+      // платный отклик нельзя просто «принять» в обход оплаты
       allow update: if signedIn()
         && resource.data.ownerId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ownerContact']);
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['accepted', 'declined', 'awaiting_payment']
+        && (resource.data.get('priced', false) != true || request.resource.data.status != 'accepted')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ownerContact', 'deal']);
 
-      // отозвать отклик может его автор
-      allow delete: if signedIn() && resource.data.fromId == request.auth.uid;
+      // покупатель: подтвердить получение (статус «оплачено» ставит только бот)
+      allow update: if signedIn()
+        && resource.data.fromId == request.auth.uid
+        && resource.data.status == 'paid'
+        && request.resource.data.status == 'completed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+
+      // отозвать отклик можно, пока по нему нет денег
+      allow delete: if signedIn()
+        && resource.data.fromId == request.auth.uid
+        && resource.data.status in ['pending', 'declined'];
+    }
+
+    // Запросы на оплату: покупатель только просит, суммы и счёт делает бот
+    match /payments/{id} {
+      allow read: if signedIn() && resource.data.buyerId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.status == 'requested'
+        && request.resource.data.keys().hasOnly(['responseId', 'buyerId', 'status', 'createdAt']);
     }
   }
 }
