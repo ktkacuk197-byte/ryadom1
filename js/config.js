@@ -10,9 +10,6 @@
 window.APP_CONFIG = {
   appName: 'Рядом',
 
-  // Наценка для покупателя, % (продавец её не видит). Должна совпадать с FEE_PERCENT в bot/.env
-  feePercent: 10,
-
   firebase: {
     apiKey: 'AIzaSyDXKIAOlzw8KpZd-_ORjk9UfmEj53WwkO8',
     authDomain: 'ryadom-d64f2.firebaseapp.com',
