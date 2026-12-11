@@ -45,6 +45,7 @@ const ERR = {
   'auth/too-many-requests':'Слишком много попыток, попробуйте позже',
   'auth/network-request-failed':'Нет соединения с интернетом',
   'auth/operation-not-allowed':'В Firebase не включён вход по почте и паролю',
+  'auth/admin-restricted-operation':'Гостевой вход не включён в Firebase (Authentication → Sign-in method → Anonymous)',
   'app/name':'Введите ваше имя',
   'demo/no-reset':'В демо-режиме сброс пароля недоступен',
   'permission-denied':'Нет доступа — проверьте правила Firestore'
@@ -60,6 +61,33 @@ const nHouse = s => nz(String(s||'').toLowerCase()
   .replace(/(\d)\s*(корпус|корп\.?|к\.?|\/)\s*(\d)/g,'$1к$3')
   .replace(/(\d)\s*(строение|стр\.?|с\.?)\s*(\d)/g,'$1с$3'));
 const addrKey = (c,s,h) => [nCity(c), nStreet(s), nHouse(h)].join('|');
+
+/* ===== фото: уменьшаем и сжимаем, чтобы поместилось в базу (лимит документа Firestore — 1 МБ) ===== */
+function compressImage(file, maxSide = 900, maxLen = 250000){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const cv = document.createElement('canvas');
+      let side = maxSide, q = 0.82, out;
+      do {
+        const k = Math.min(1, side / Math.max(img.width, img.height));
+        cv.width = Math.max(1, Math.round(img.width * k));
+        cv.height = Math.max(1, Math.round(img.height * k));
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        out = cv.toDataURL('image/jpeg', q);
+        side = Math.round(side * 0.85); q = Math.max(0.5, q - 0.08);
+      } while (out.length > maxLen && side > 200);
+      res(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('не удалось открыть это фото, выберите JPG или PNG')); };
+    img.src = url;
+  });
+}
+const hasPhoto = l => typeof l.photo === 'string' && l.photo.startsWith('data:image/');
 
 function normContact(c){
   c = clean(c);

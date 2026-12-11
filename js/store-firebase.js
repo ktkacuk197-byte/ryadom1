@@ -10,13 +10,14 @@ const Fire = {
     firebase.initializeApp(FB_CFG);
     this.auth = firebase.auth();
     this.db = firebase.firestore();
-    this.auth.onAuthStateChanged(u => cb(u ? {uid:u.uid, email:u.email, displayName:u.displayName} : null));
+    this.auth.onAuthStateChanged(u => cb(u ? {uid:u.uid, email:u.email, displayName:u.displayName, isGuest:u.isAnonymous} : null));
   },
   async signUp(email, pass, name){
     const c = await this.auth.createUserWithEmailAndPassword(email, pass);
     try { await c.user.updateProfile({displayName:name}); await c.user.sendEmailVerification(); } catch(e){}
   },
   async signIn(email, pass){ await this.auth.signInWithEmailAndPassword(email, pass); },
+  async signInGuest(){ await this.auth.signInAnonymously(); },
   signOut(){ return this.auth.signOut(); },
   resetPassword(email){ return this.auth.sendPasswordResetEmail(email); },
   async getProfile(id){ const d = await this.db.collection('users').doc(id).get(); return d.exists ? d.data() : null; },
