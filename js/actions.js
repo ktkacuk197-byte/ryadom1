@@ -48,7 +48,6 @@ const ACT = {
     try { await Store.deleteListing(id); closeSheet(); toast('Объявление удалено'); } catch(e){ toast(errText(e), 'err'); }
   },
   async accept(el, v, id){
-    if (!S.profile.contact) { toast('Сначала укажите контакт в профиле', 'err'); ACT.editProfile(); return; }
     try { await Store.updateResponse(id, {status:'accepted', ownerContact:S.profile.contact || ''}); hapOk(); toast('Отклик принят — контакты открыты'); }
     catch(e){ toast(errText(e), 'err'); }
   },
@@ -62,18 +61,9 @@ const ACT = {
   editProfile(){ S.addrEdit = true; go('address'); },
   cancelAddr(){ S.addrEdit = false; go('profile'); },
   async logout(){
-    if (!await ask(S.user.isGuest ? 'Выйти из гостевого аккаунта? Вернуться в него будет нельзя, а ваши объявления останутся — лучше сначала удалите их.' : 'Выйти из аккаунта?')) return;
+    if (!await ask('Выйти из аккаунта?')) return;
     try { await Store.signOut(); } catch(e){ toast(errText(e), 'err'); }
   },
-  async guest(el){
-    busy(el, true);
-    try { await Store.signInGuest(); }
-    catch(e){
-      const off = e && e.code === 'auth/operation-not-allowed';
-      toast(errText(off ? {code:'auth/admin-restricted-operation'} : e), 'err'); busy(el, false);
-    }
-  },
-  removePhoto(){ S.createPhoto = null; $('#photoBox').innerHTML = photoFieldHTML(); },
   async forgot(){
     const e = ($('input[name=email]') || {}).value;
     if (!e || !e.trim()) return toast('Введите почту в поле выше', 'err');
@@ -103,25 +93,21 @@ const FORMS = {
 
   async address(f){
     const d = Object.fromEntries(new FormData(f));
-    const guest = !!S.user.isGuest;
-    const city = clean(d.city), street = clean(d.street), house = clean(d.house);
-    const name = clean(d.fullname) || (guest ? S.profile.name : '');
+    const city = clean(d.city), street = clean(d.street), house = clean(d.house), name = clean(d.fullname);
     const contact = normContact(d.contact);
     const key = addrKey(city, street, house);
     if (!name || !nCity(city) || !nStreet(street) || !nHouse(house)) return toast('Заполните город, улицу и дом', 'err');
-    if (!contact && !guest) return toast('Укажите, как с вами связаться', 'err');
+    if (!contact) return toast('Укажите, как с вами связаться', 'err');
     const btn = f.querySelector('button[type=submit]'); busy(btn, true);
     const patch = {
       name, contact, addressKey:key,
       addressLabel: `${city}, ${street}, д. ${house}`,
       address:{city, street, house, apt:clean(d.apt)}
     };
-    const hadAddress = !!S.profile.addressKey;
     try {
       await Store.saveProfile(S.user.uid, patch);
       S.profile = {...S.profile, ...patch};
-      // гость, впервые указавший адрес, сразу попадает в ленту
-      const wasEdit = S.addrEdit && hadAddress; S.addrEdit = false;
+      const wasEdit = S.addrEdit; S.addrEdit = false;
       startData();
       hapOk();
       go(wasEdit ? 'profile' : 'feed');
@@ -133,8 +119,6 @@ const FORMS = {
     const d = Object.fromEntries(new FormData(f));
     const title = clean(d.title);
     if (!title) return toast('Введите название', 'err');
-    if (!S.profile.addressKey) return toast('Сначала укажите адрес в профиле', 'err');
-    if (S.photoBusy) return toast('Фото ещё обрабатывается, секунду', 'err');
     const type = S.createType;
     const l = {
       type, title,
@@ -147,11 +131,10 @@ const FORMS = {
       addressKey: S.profile.addressKey,
       createdAt: Date.now()
     };
-    if (S.createPhoto) l.photo = S.createPhoto;
     const btn = f.querySelector('button[type=submit]'); busy(btn, true);
     try {
       await Store.addListing(l);
-      S.draft = {}; S.createPhoto = null; S.feedType = type; S.cat = 'all'; S.q = '';
+      S.draft = {}; S.feedType = type; S.cat = 'all'; S.q = '';
       hapOk();
       go('feed');
       toast('Опубликовано! Его видят соседи по дому');

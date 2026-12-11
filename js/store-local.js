@@ -35,7 +35,7 @@ const Local = (() => {
       db.listings.push({...rest, id:uid(), demo:true, active:true, addressKey:key, createdAt:Date.now() - min*60000});
     });
   }
-  const user = u => ({uid:u.uid, email:u.email, displayName:u.name, isGuest:!!u.guest});
+  const user = u => ({uid:u.uid, email:u.email, displayName:u.name});
   return {
     mode:'demo',
     init(cb){
@@ -57,11 +57,6 @@ const Local = (() => {
       const u = db.users[email];
       if (!u || u.hash !== await sha(pass)) throw {code:'auth/invalid-credential'};
       db.session = u.uid; save();
-      this.cb(user(u));
-    },
-    async signInGuest(){
-      const u = {uid:uid(), email:null, guest:true, name:''};
-      db.users['guest:' + u.uid] = u; db.session = u.uid; save();
       this.cb(user(u));
     },
     async signOut(){ db.session = null; save(); this.cb(null); },

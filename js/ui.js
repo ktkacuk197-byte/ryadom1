@@ -66,9 +66,8 @@ function listingSheetHTML(l){
   } else {
     act = `<button class="btn primary" data-a="respondForm" data-id="${esc(l.id)}">${l.type === 'offer' ? 'Хочу арендовать' : 'Могу дать'}</button>`;
   }
-  return `<div class="shead">${tileHTML(l)}
+  return `<div class="shead"><div class="tile" style="--h:${c.h}">${c.icon}</div>
       <div style="min-width:0"><span class="tag ${l.type}">${l.type==='offer'?'Сдаётся':'Ищут'}</span>${l.active===false ? ' <span class="tag off">Скрыто</span>' : ''}<h2>${esc(l.title)}</h2></div></div>
-    ${hasPhoto(l) ? `<img class="photo" src="${esc(l.photo)}" alt="">` : ''}
     ${l.description ? `<p class="desc">${esc(l.description)}</p>` : ''}
     <div class="info">
       <div><span>${l.type === 'offer' ? 'Цена' : 'Бюджет'}</span><b>${priceLines(l)}</b></div>
@@ -86,7 +85,7 @@ function showListing(id){
 }
 function respondFormHTML(l){
   const offer = l.type === 'offer';
-  return `<div class="shead">${tileHTML(l)}<div style="min-width:0"><h2>${offer ? 'Арендовать' : 'Предложить'}: ${esc(l.title)}</h2></div></div>
+  return `<div class="shead"><div class="tile" style="--h:${catOf(l.category).h}">${catOf(l.category).icon}</div><div style="min-width:0"><h2>${offer ? 'Арендовать' : 'Предложить'}: ${esc(l.title)}</h2></div></div>
     <form data-form="respond" data-id="${esc(l.id)}">
       <div class="field"><label>Сообщение соседу</label>
         <textarea name="message" rows="4" maxlength="400" placeholder="${offer ? 'Когда и на какой срок нужно, когда удобно забрать' : 'Что можете дать, на какой срок, на каких условиях'}"></textarea></div>

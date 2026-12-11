@@ -23,23 +23,12 @@ function priceLines(l){
   if (!a.length) return l.type === 'request' ? '<small>договоримся</small>' : '🎁 <small>бесплатно</small>';
   return a.join('<br>');
 }
-function tileHTML(l){
-  const c = catOf(l.category);
-  return `<div class="tile" style="--h:${c.h}">${hasPhoto(l) ? `<img src="${esc(l.photo)}" alt="">` : c.icon}</div>`;
-}
-function photoFieldHTML(){
-  const p = S.createPhoto;
-  return `${p ? `<img class="preview" src="${esc(p)}" alt="Выбранное фото">` : ''}
-    <div class="row2">
-      <label class="btn ghost sm">📷 ${p ? 'Заменить фото' : 'Добавить фото'}<input id="photoInput" type="file" accept="image/*" hidden></label>
-      ${p ? '<button type="button" class="btn bad sm" data-a="removePhoto">Убрать</button>' : ''}
-    </div>`;
-}
 function cardHTML(l){
+  const c = catOf(l.category);
   const mine = l.authorId === S.user.uid;
   const pend = mine ? S.incoming.filter(r => r.listingId === l.id && r.status === 'pending').length : 0;
   return `<div class="card" data-a="open" data-id="${esc(l.id)}">
-    ${tileHTML(l)}
+    <div class="tile" style="--h:${c.h}">${c.icon}</div>
     <div class="cbody">
       <div class="ct">${esc(l.title)}</div>
       ${l.description ? `<div class="cd">${esc(l.description)}</div>` : ''}
@@ -72,7 +61,6 @@ function viewAuth(){
       <div class="field"><label>Пароль</label><input name="password" type="password" placeholder="Минимум 6 символов" autocomplete="${reg?'new-password':'current-password'}" minlength="6" required></div>
       <button class="btn primary" type="submit">${reg ? 'Создать аккаунт' : 'Войти'}</button>
     </form>
-    <button type="button" class="btn ghost" data-a="guest">👤 Войти как гость</button>
     ${!reg ? '<button class="link" data-a="forgot">Забыли пароль?</button>' : ''}
     ${Store.mode === 'demo' ? '<div class="demo">🧪 Демо-режим: данные хранятся только в этом браузере. Чтобы соседи видели друг друга, подключите Firebase (см. README.md).</div>' : ''}
   </div>`;
@@ -81,14 +69,12 @@ function viewAuth(){
 function viewAddress(){
   const p = S.profile, a = p.address || {};
   const edit = S.addrEdit;
-  const guest = !!S.user.isGuest;
-  const opt = guest ? ' (необязательно)' : '';
   return `<div class="page">
     <div class="hero" style="margin-top:8px"><div class="logo">🏠</div>
       <h1>${edit ? 'Мои данные' : 'Где вы живёте?'}</h1>
       <p class="sub" style="margin:0">Вы будете видеть объявления только из своего дома. Квартиру никому не показываем.</p></div>
     <form data-form="address" autocomplete="on">
-      <div class="field"><label>Ваше имя${opt}</label><input name="fullname" value="${esc(p.name === 'Гость' ? '' : p.name)}" maxlength="40" ${guest ? '' : 'required'}></div>
+      <div class="field"><label>Ваше имя</label><input name="fullname" value="${esc(p.name)}" maxlength="40" required></div>
       <div class="field"><label>Город</label><input name="city" value="${esc(a.city)}" placeholder="Москва" autocomplete="address-level2" required></div>
       <div class="field"><label>Улица</label><input name="street" value="${esc(a.street)}" placeholder="Ленина" autocomplete="address-line1" required></div>
       <div class="grid2">
@@ -96,7 +82,7 @@ function viewAddress(){
         <div class="field"><label>Квартира</label><input name="apt" value="${esc(a.apt)}" placeholder="необяз."></div>
       </div>
       <div class="hint" style="margin:-6px 2px 14px">Пишите так же, как соседи: «Ленина», «12» или «12к2». Тогда вы окажетесь в одном доме.</div>
-      <div class="field"><label>Как с вами связаться${opt}</label><input name="contact" value="${esc(p.contact)}" placeholder="@username в Telegram или телефон" ${guest ? '' : 'required'}>
+      <div class="field"><label>Как с вами связаться</label><input name="contact" value="${esc(p.contact)}" placeholder="@username в Telegram или телефон" required>
         <div class="hint">Контакт увидит только сосед, с которым вы договорились.</div></div>
       <button class="btn primary" type="submit">${edit ? 'Сохранить' : 'Продолжить'}</button>
       ${edit ? '<button type="button" class="link" data-a="cancelAddr">Отмена</button>' : ''}
@@ -114,9 +100,6 @@ function filtered(){
 }
 function listHTML(){
   if (!S.loaded) return '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
-  if (!S.profile.addressKey) return `<div class="empty"><div class="big">🏠</div>
-    <b>Укажите адрес</b>Добавьте его в профиле, и появятся объявления соседей по дому
-    <button class="btn primary sm" data-a="nav" data-v="profile">Открыть профиль</button></div>`;
   const list = filtered();
   if (list.length) return list.map(cardHTML).join('');
   const offer = S.feedType === 'offer';
@@ -130,7 +113,7 @@ function viewFeed(){
   return `<div class="page">
     <div class="top">
       <div style="min-width:0"><div class="hello">Привет, ${esc(first(S.profile.name))} 👋</div>
-        <div class="addr">📍 ${esc(S.profile.addressLabel || 'Адрес не указан')}</div></div>
+        <div class="addr">📍 ${esc(S.profile.addressLabel)}</div></div>
       <div class="avatar" data-a="nav" data-v="profile">${esc((S.profile.name||'?').trim().charAt(0).toUpperCase())}</div>
     </div>
     ${seg([{id:'offer',label:'Сдают'},{id:'request',label:'Ищут'}], S.feedType, 'feedType')}
@@ -143,9 +126,6 @@ function viewFeed(){
 function viewCreate(){
   const t = S.createType, d = S.draft || {}, v = k => esc(d[k] || '');
   const offer = t === 'offer';
-  if (!S.profile.addressKey) return `<div class="page"><h1>Новое объявление</h1>
-    <div class="empty"><div class="big">🏠</div><b>Сначала укажите адрес</b>Без него соседи не увидят ваше объявление
-    <button class="btn primary sm" data-a="nav" data-v="profile">Открыть профиль</button></div></div>`;
   return `<div class="page">
     <h1>Новое объявление</h1>
     <p class="sub">${offer ? 'Что вы готовы сдать соседям?' : 'Что вам нужно взять на время?'}</p>
@@ -153,7 +133,6 @@ function viewCreate(){
     <form data-form="create" autocomplete="off">
       <div class="field"><label>${offer ? 'Название вещи' : 'Что нужно'}</label>
         <input name="title" maxlength="60" value="${v('title')}" placeholder="${offer ? 'Например: Дрель Bosch' : 'Например: Нужна стремянка'}" required></div>
-      <div class="field"><label>Фото (необязательно)</label><div id="photoBox">${photoFieldHTML()}</div></div>
       <div class="field"><label>Категория</label>
         <div class="chips wrap">${CATS.map(c => `<button type="button" class="chip ${S.createCat===c.id?'on':''}" data-a="pickCat" data-v="${c.id}">${c.icon} ${c.name}</button>`).join('')}</div></div>
       <div class="field"><label>Описание</label>
@@ -226,13 +205,13 @@ function viewProfile(){
   const p = S.profile, a = p.address || {};
   return `<div class="page"><h1>Профиль</h1><p class="sub">&nbsp;</p>
     <div class="pcard"><div class="avatar big">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</div>
-      <div style="min-width:0"><b style="font-size:18px">${esc(p.name)}</b><div class="muted" style="overflow-wrap:anywhere">${esc(S.user.isGuest ? 'Гостевой аккаунт' : S.user.email)}</div></div></div>
+      <div style="min-width:0"><b style="font-size:18px">${esc(p.name)}</b><div class="muted" style="overflow-wrap:anywhere">${esc(S.user.email)}</div></div></div>
     <div class="rows">
-      <div><small>Мой дом</small><b>${esc(p.addressLabel || 'Не указан')}</b></div>
+      <div><small>Мой дом</small><b>${esc(p.addressLabel)}</b></div>
       <div><small>Квартира</small><b>${esc(a.apt || '—')}</b></div>
       <div><small>Контакт для соседей</small><b>${esc(p.contact || '—')}</b></div>
     </div>
-    <button class="btn ghost" data-a="editProfile">${p.addressKey ? 'Изменить адрес и данные' : 'Указать адрес'}</button>
+    <button class="btn ghost" data-a="editProfile">Изменить адрес и данные</button>
     <button class="btn bad" data-a="logout">Выйти из аккаунта</button>
     ${Store.mode === 'demo' ? '<div class="demo">🧪 Демо-режим: данные хранятся только в этом браузере. Подключите Firebase (см. README.md), чтобы приложением пользовались реальные соседи.</div>' : ''}
   </div>`;
